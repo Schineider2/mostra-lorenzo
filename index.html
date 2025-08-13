@@ -1,0 +1,561 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1"/>
+<title>PlayLab — Zerado</title>
+<style>
+  :root{--bg:#071029;--card:#0f1724;--muted:#9aa6b2;--accent:#06b6d4}
+  *{box-sizing:border-box}
+  body{margin:0;font-family:Inter,Arial,Helvetica,sans-serif;background:linear-gradient(180deg,#071029,#0b1220);color:#e6eef6}
+  .wrap{max-width:1100px;margin:18px auto;padding:16px}
+  header{display:flex;justify-content:space-between;align-items:center;margin-bottom:14px}
+  h1{margin:0;font-size:20px}
+  .btn{background:var(--accent);border:none;color:#04202a;padding:8px 12px;border-radius:8px;cursor:pointer}
+  .btn.ghost{background:transparent;border:1px solid rgba(255,255,255,0.06);color:var(--muted)}
+  .panel{background:rgba(255,255,255,0.02);padding:12px;border-radius:12px;margin-bottom:12px}
+  .grid{display:grid;grid-template-columns:1fr 360px;gap:12px}
+  .games-grid{display:grid;grid-template-columns:repeat(auto-fill,120px);gap:12px;align-content:start}
+  .game-card{width:120px;background:#071424;border-radius:8px;padding:8px;text-align:center;display:flex;flex-direction:column;gap:6px;align-items:center}
+  .game-thumb{width:100px;height:80px;background:#0b1720;border-radius:6px;display:flex;align-items:center;justify-content:center;font-size:12px;color:var(--muted)}
+  .small-btn{padding:6px 8px;border-radius:6px;font-size:12px;cursor:pointer}
+  .muted{color:var(--muted);font-size:13px}
+  input,textarea,select{width:100%;padding:8px;border-radius:8px;border:1px solid rgba(255,255,255,0.04);background:transparent;color:#e6eef6;margin-top:6px}
+  textarea{min-height:160px;font-family:monospace;resize:vertical}
+  .friend-row,.server-row{display:flex;justify-content:space-between;align-items:center;gap:8px;background:rgba(255,255,255,0.02);padding:8px;border-radius:8px}
+  footer{margin-top:12px;color:var(--muted);text-align:center;font-size:13px}
+  @media (max-width:900px){.grid{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <div>
+        <h1>PlayLab — (base de jogos zerada)</h1>
+        <div class="muted">Só funciona após login. Jogos iniciam vazios.</div>
+      </div>
+      <div style="display:flex;gap:8px;align-items:center">
+        <div id="top-user" class="muted">visitante</div>
+        <button id="btn-logout" class="btn ghost" style="display:none">Sair</button>
+        <button id="btn-auth" class="btn">Entrar / Cadastrar</button>
+      </div>
+    </header>
+
+    <!-- painel de autenticação -->
+    <div id="auth-panel" class="panel" style="display:none">
+      <h3>Entrar / Cadastrar</h3>
+      <input id="input-username" placeholder="username (único)"/>
+      <input id="input-password" type="password" placeholder="senha"/>
+      <div style="display:flex;gap:8px;margin-top:8px">
+        <button id="btn-login" class="btn">Entrar</button>
+        <button id="btn-register" class="btn ghost">Cadastrar</button>
+      </div>
+      <div id="auth-msg" class="muted" style="margin-top:8px"></div>
+    </div>
+
+    <div class="grid">
+      <!-- coluna principal -->
+      <div>
+        <div class="panel">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">
+            <div><strong>Jogos Públicos</strong><div class="muted">Apenas usuários logados podem ver e jogar.</div></div>
+            <div><button id="btn-add" class="btn">＋</button></div>
+          </div>
+
+          <div id="games-area" class="games-grid"></div>
+        </div>
+
+        <div class="panel">
+          <strong>Servidores Públicos</strong>
+          <div id="public-servers" style="margin-top:8px"></div>
+        </div>
+      </div>
+
+      <!-- sidebar -->
+      <aside>
+        <div class="panel">
+          <strong>Conta</strong>
+          <div id="account-area" style="margin-top:8px"><div class="muted">Faça login para ver opções</div></div>
+        </div>
+
+        <div class="panel">
+          <strong>Amizades</strong>
+          <input id="friend-username" placeholder="username do amigo" />
+          <div style="display:flex;gap:8px;margin-top:8px">
+            <button id="btn-send-friend" class="btn small-btn">Enviar pedido</button>
+            <button id="btn-refresh-friends" class="btn ghost small-btn">Atualizar</button>
+          </div>
+          <div style="margin-top:8px">
+            <div><small class="muted">Pedidos recebidos</small></div>
+            <div id="friend-requests" style="margin-top:6px"></div>
+            <div style="margin-top:10px"><small class="muted">Seus amigos</small></div>
+            <div id="friends-list" style="margin-top:6px"></div>
+          </div>
+        </div>
+
+        <div class="panel">
+          <strong>Servidores</strong>
+          <input id="server-name" placeholder="Nome do servidor" />
+          <div style="display:flex;gap:8px;margin-top:8px">
+            <select id="server-type"><option value="public">Público</option><option value="private">Privado</option></select>
+            <button id="btn-create-server" class="btn small-btn">Criar</button>
+          </div>
+          <div style="margin-top:8px">
+            <div><small class="muted">Seus servidores</small></div>
+            <div id="servers-list" style="margin-top:8px"></div>
+          </div>
+        </div>
+      </aside>
+    </div>
+
+    <!-- Modal adicionar jogo -->
+    <div id="modal-add" class="panel" style="display:none;margin-top:12px">
+      <h3>Adicionar jogo (até 10.000 linhas)</h3>
+      <input id="game-title" placeholder="Título do jogo"/>
+      <textarea id="game-code" placeholder="Cole o código HTML/JS/CSS aqui (até 10.000 linhas)"></textarea>
+      <div style="display:flex;gap:8px;margin-top:8px">
+        <button id="btn-test" class="btn">Testar</button>
+        <button id="btn-save-draft" class="btn ghost">Salvar rascunho</button>
+        <button id="btn-publish" class="btn">Publicar</button>
+        <button id="btn-cancel-add" class="btn ghost">Cancelar</button>
+      </div>
+      <div id="test-area" style="margin-top:12px"></div>
+    </div>
+
+    <!-- Modal editar jogo -->
+    <div id="modal-edit" class="panel" style="display:none;margin-top:12px">
+      <h3>Editar jogo</h3>
+      <input id="edit-title"/>
+      <textarea id="edit-code"></textarea>
+      <div style="display:flex;gap:8px;margin-top:8px">
+        <button id="btn-test-edit" class="btn">Testar</button>
+        <button id="btn-save-edit" class="btn">Salvar</button>
+        <button id="btn-cancel-edit" class="btn ghost">Cancelar</button>
+      </div>
+      <div id="test-edit-area" style="margin-top:12px"></div>
+    </div>
+
+    <footer><small class="muted">Exemplo local — cuidado ao executar código de terceiros. Dados salvos no navegador.</small></footer>
+  </div>
+
+<script>
+/* STORAGE: mantemos estrutura, mas ZERAMOS games ao carregar */
+const STORAGE = 'playlab_zero_v1';
+let state = {
+  users: {},          // username -> {password}
+  games: [],          // inicialmente vazio
+  friendRequests: {}, // username -> [fromUser,...]
+  friends: {},        // username -> [friend,...]
+  servers: [],        // server objects
+  drafts: []
+};
+let currentUser = null;
+
+// helpers
+function uid(prefix='id'){ return prefix + '_' + Date.now().toString(36) + Math.random().toString(36).slice(2,6); }
+function byId(id){ return document.getElementById(id); }
+function show(el){ if(el) el.style.display='block' }
+function hide(el){ if(el) el.style.display='none' }
+function saveState(){ localStorage.setItem(STORAGE, JSON.stringify(state)); }
+function loadState(){
+  const raw = localStorage.getItem(STORAGE);
+  if(raw){
+    try{ const parsed = JSON.parse(raw); // keep users, friends, servers, but reset games
+      state.users = parsed.users || {};
+      state.friendRequests = parsed.friendRequests || {};
+      state.friends = parsed.friends || {};
+      state.servers = parsed.servers || [];
+      state.drafts = parsed.drafts || [];
+      // IMPORTANT: always clear games (remove all published games)
+      state.games = []; // <-- todos os jogos removidos conforme pedido
+      saveState(); // persistir a versão zerada
+    }catch(e){ console.error('parse err', e); saveState(); }
+  } else {
+    saveState();
+  }
+  // restore logged user if any
+  currentUser = localStorage.getItem('playlab_user') || null;
+}
+
+// init
+loadState();
+renderUI();
+
+// AUTH UI
+byId('btn-auth').addEventListener('click', ()=> {
+  const p = byId('auth-panel');
+  p.style.display = (p.style.display === 'block' ? 'none' : 'block');
+});
+byId('btn-login').addEventListener('click', handleLogin);
+byId('btn-register').addEventListener('click', handleRegister);
+byId('btn-logout').addEventListener('click', ()=> {
+  currentUser = null;
+  localStorage.removeItem('playlab_user');
+  renderUI();
+});
+
+function handleRegister(){
+  const u = byId('input-username').value.trim();
+  const p = byId('input-password').value;
+  const msg = byId('auth-msg');
+  if(!u || !p){ msg.textContent = 'Preencha usuário e senha.'; return; }
+  if(state.users[u]){ msg.textContent = 'Usuário já existe.'; return; }
+  state.users[u] = { password: p };
+  state.friendRequests[u] = state.friendRequests[u] || [];
+  state.friends[u] = state.friends[u] || [];
+  saveState();
+  currentUser = u;
+  localStorage.setItem('playlab_user', currentUser);
+  msg.textContent = 'Cadastro feito. Logado como ' + u;
+  byId('input-username').value = ''; byId('input-password').value = '';
+  renderUI();
+}
+
+function handleLogin(){
+  const u = byId('input-username').value.trim();
+  const p = byId('input-password').value;
+  const msg = byId('auth-msg');
+  if(!u || !p){ msg.textContent = 'Preencha usuário e senha.'; return; }
+  if(!state.users[u] || state.users[u].password !== p){ msg.textContent = 'Usuário ou senha inválido.'; return; }
+  currentUser = u;
+  localStorage.setItem('playlab_user', currentUser);
+  msg.textContent = 'Logado como ' + u;
+  byId('input-username').value = ''; byId('input-password').value = '';
+  renderUI();
+}
+
+// RENDER UI
+function renderUI(){
+  byId('auth-panel').style.display = 'none';
+  byId('modal-add').style.display = 'none';
+  byId('modal-edit').style.display = 'none';
+  if(currentUser){
+    byId('top-user').textContent = currentUser;
+    byId('btn-logout').style.display = 'inline-block';
+    renderGames();
+    renderFriendsUI();
+    renderServersUI();
+    renderPublicServers();
+  } else {
+    byId('top-user').textContent = 'visitante';
+    byId('btn-logout').style.display = 'none';
+    // hide games area until login
+    byId('games-area').innerHTML = '<div class="muted">Faça login para ver os jogos.</div>';
+    byId('account-area').innerHTML = '<div class="muted">Faça login para acessar sua conta.</div>';
+    // still show servers list minimal
+    renderPublicServers();
+  }
+}
+
+/* -------------------------
+   JOGOS (games array is empty on load)
+   ------------------------*/
+byId('btn-add').addEventListener('click', ()=> {
+  if(!currentUser){ alert('Faça login para adicionar jogos.'); return; }
+  show(byId('modal-add'));
+});
+byId('btn-cancel-add').addEventListener('click', ()=> hide(byId('modal-add')));
+byId('btn-test').addEventListener('click', testAddGame);
+byId('btn-publish').addEventListener('click', publishGame);
+byId('btn-save-draft').addEventListener('click', saveDraft);
+
+function testAddGame(){
+  const code = byId('game-code').value || '';
+  if(!code.trim()){ alert('Cole o código para testar.'); return; }
+  const area = byId('test-area');
+  area.innerHTML = `<iframe sandbox="allow-scripts" style="width:100%;height:300px;border-radius:6px;border:1px solid rgba(255,255,255,0.04)"></iframe>`;
+  area.querySelector('iframe').srcdoc = code;
+}
+
+function saveDraft(){
+  const title = byId('game-title').value || 'Sem título';
+  const code = byId('game-code').value || '';
+  state.drafts.push({ id: uid('draft'), title, code, author: currentUser });
+  saveState();
+  alert('Rascunho salvo.');
+}
+
+function publishGame(){
+  if(!currentUser){ alert('Faça login para publicar.'); return; }
+  const title = byId('game-title').value.trim();
+  const code = byId('game-code').value;
+  if(!title || !code.trim()){ alert('Preencha título e código.'); return; }
+  const lines = code.split('\n').length;
+  if(lines > 10000){ alert('Código excede 10.000 linhas.'); return; }
+  const g = { id: uid('game'), title, code, author: currentUser, likes: [], createdAt: new Date().toISOString(), published: true };
+  state.games.push(g);
+  saveState();
+  byId('game-title').value = ''; byId('game-code').value = ''; byId('test-area').innerHTML = '';
+  hide(byId('modal-add'));
+  renderGames();
+}
+
+/* renderGames - only visible when logged in */
+function renderGames(){
+  const area = byId('games-area');
+  if(!currentUser){ area.innerHTML = '<div class="muted">Faça login para ver os jogos.</div>'; return; }
+  area.innerHTML = '';
+  if(state.games.length === 0){ area.innerHTML = '<div class="muted">Nenhum jogo publicado. Publique o primeiro!</div>'; return; }
+  // order by likes desc, then date
+  const list = state.games.slice().sort((a,b)=> b.likes.length - a.likes.length || new Date(b.createdAt) - new Date(a.createdAt));
+  for(const g of list){
+    const card = document.createElement('div'); card.className = 'game-card';
+    const thumb = document.createElement('div'); thumb.className='game-thumb';
+    thumb.textContent = g.title.length>18 ? g.title.slice(0,16)+'…' : g.title;
+    const title = document.createElement('div'); title.style.fontSize='12px'; title.style.fontWeight='600'; title.textContent = g.title;
+    const author = document.createElement('div'); author.className='muted'; author.style.fontSize='12px'; author.textContent = 'por ' + g.author;
+    const row = document.createElement('div'); row.style.display='flex'; row.style.gap='6px'; row.style.marginTop='6px';
+    const btnPlay = document.createElement('button'); btnPlay.className='small-btn'; btnPlay.textContent='Jogar';
+    btnPlay.onclick = ()=> playGame(g.id);
+    const btnLike = document.createElement('button'); btnLike.className='small-btn'; btnLike.textContent = `❤ ${g.likes.length}`;
+    const liked = currentUser && g.likes.includes(currentUser);
+    if(!currentUser){ btnPlay.onclick = ()=> alert('Faça login para jogar.'); btnLike.onclick = ()=> alert('Faça login para curtir.'); }
+    else {
+      if(liked){ btnLike.classList.add('disabled'); }
+      else btnLike.onclick = ()=> { likeGame(g.id); };
+    }
+    row.appendChild(btnPlay); row.appendChild(btnLike);
+    if(currentUser && g.author === currentUser){
+      const btnEdit = document.createElement('button'); btnEdit.className='small-btn'; btnEdit.textContent='Editar';
+      btnEdit.onclick = ()=> openEditModal(g.id);
+      const btnDelete = document.createElement('button'); btnDelete.className='small-btn'; btnDelete.textContent='Excluir';
+      btnDelete.onclick = ()=> { if(confirm('Excluir jogo?')) deleteGame(g.id); };
+      row.appendChild(btnEdit); row.appendChild(btnDelete);
+    }
+    card.appendChild(thumb); card.appendChild(title); card.appendChild(author); card.appendChild(row);
+    area.appendChild(card);
+  }
+}
+
+/* play in new window with iframe sandbox */
+function playGame(gameId){
+  if(!currentUser){ alert('Faça login para jogar.'); return; }
+  const g = state.games.find(x=>x.id===gameId);
+  if(!g) return alert('Jogo não encontrado.');
+  const w = window.open('','_blank');
+  const html = `<!doctype html><html><head><meta charset="utf-8"><title>${escapeHtml(g.title)}</title></head>
+    <body style="margin:0;background:#000;color:#fff;"><iframe sandbox="allow-scripts" srcdoc="${escapeAttr(g.code)}" style="border:0;width:100%;height:100vh"></iframe></body></html>`;
+  w.document.open(); w.document.write(html); w.document.close();
+}
+
+/* like unique */
+function likeGame(gameId){
+  if(!currentUser){ alert('Faça login para curtir.'); return; }
+  const g = state.games.find(x=>x.id===gameId);
+  if(!g) return;
+  if(g.likes.includes(currentUser)){ alert('Você já curtiu.'); return; }
+  g.likes.push(currentUser);
+  saveState();
+  renderGames();
+}
+
+/* edit/delete */
+function openEditModal(gameId){
+  const g = state.games.find(x=>x.id===gameId);
+  if(!g) return;
+  if(g.author !== currentUser){ alert('Só o autor pode editar.'); return; }
+  show(byId('modal-edit'));
+  byId('edit-title').value = g.title;
+  byId('edit-code').value = g.code;
+  byId('test-edit-area').innerHTML = '';
+  byId('btn-save-edit').onclick = ()=> saveEdit(gameId);
+  byId('btn-test-edit').onclick = ()=> testEdit();
+  byId('btn-cancel-edit').onclick = ()=> hide(byId('modal-edit'));
+}
+function testEdit(){
+  const code = byId('edit-code').value || '';
+  if(!code.trim()){ alert('Cole código para testar.'); return; }
+  const area = byId('test-edit-area');
+  area.innerHTML = `<iframe sandbox="allow-scripts" style="width:100%;height:300px;border-radius:6px;border:1px solid rgba(255,255,255,0.04)"></iframe>`;
+  area.querySelector('iframe').srcdoc = code;
+}
+function saveEdit(gameId){
+  const g = state.games.find(x=>x.id===gameId);
+  if(!g) return;
+  if(g.author !== currentUser){ alert('Só o autor pode salvar.'); return; }
+  const t = byId('edit-title').value.trim(), c = byId('edit-code').value;
+  if(!t || !c.trim()){ alert('Preencha título e código.'); return; }
+  if(c.split('\n').length > 10000){ alert('Código excede 10.000 linhas.'); return; }
+  g.title = t; g.code = c;
+  saveState();
+  hide(byId('modal-edit'));
+  renderGames();
+}
+function deleteGame(gameId){
+  const idx = state.games.findIndex(x=>x.id===gameId);
+  if(idx===-1) return;
+  state.games.splice(idx,1);
+  saveState();
+  renderGames();
+}
+
+/* -------------------------
+   Friends (requests / accept / decline)
+   ------------------------*/
+byId('btn-send-friend').addEventListener('click', sendFriendRequest);
+byId('btn-refresh-friends').addEventListener('click', renderFriendsUI);
+
+function sendFriendRequest(){
+  if(!currentUser){ alert('Faça login para enviar pedido.'); return; }
+  const to = byId('friend-username').value.trim();
+  if(!to){ alert('Digite um username'); return; }
+  if(!state.users[to]){ alert('Usuário não encontrado.'); return; }
+  if(to === currentUser){ alert('Não pode adicionar você mesmo.'); return; }
+  state.friends[currentUser] = state.friends[currentUser] || [];
+  if(state.friends[currentUser].includes(to)){ alert('Você já é amigo.'); return; }
+  state.friendRequests[to] = state.friendRequests[to] || [];
+  if(state.friendRequests[to].includes(currentUser)){ alert('Pedido já enviado.'); return; }
+  state.friendRequests[to].push(currentUser);
+  saveState();
+  byId('friend-username').value = '';
+  renderFriendsUI();
+  alert('Pedido enviado.');
+}
+
+function renderFriendsUI(){
+  const reqDiv = byId('friend-requests');
+  const listDiv = byId('friends-list');
+  reqDiv.innerHTML=''; listDiv.innerHTML='';
+  if(!currentUser){ reqDiv.innerHTML='<div class="muted">Faça login</div>'; listDiv.innerHTML='<div class="muted">Faça login</div>'; return; }
+  const arr = state.friendRequests[currentUser] || [];
+  if(arr.length===0) reqDiv.innerHTML='<div class="muted">Sem pedidos</div>';
+  else arr.forEach(from=>{
+    const row = document.createElement('div'); row.className='friend-row';
+    row.innerHTML = `<div>${from}</div><div style="display:flex;gap:6px">
+      <button class="small-btn" onclick="acceptFriend('${from}')">Aceitar</button>
+      <button class="small-btn" onclick="declineFriend('${from}')">Recusar</button></div>`;
+    reqDiv.appendChild(row);
+  });
+  const friends = state.friends[currentUser] || [];
+  if(friends.length===0) listDiv.innerHTML='<div class="muted">Nenhum amigo</div>';
+  else friends.forEach(f=>{
+    const row = document.createElement('div'); row.className='friend-row';
+    row.innerHTML = `<div>${f}</div><div style="display:flex;gap:6px">
+      <button class="small-btn" onclick="viewFriendGames('${f}')">Ver jogos</button>
+      <button class="small-btn" onclick="inviteToServerPrompt('${f}')">Convidar</button></div>`;
+    listDiv.appendChild(row);
+  });
+}
+
+function acceptFriend(from){
+  state.friends[currentUser] = state.friends[currentUser] || [];
+  state.friends[from] = state.friends[from] || [];
+  if(!state.friends[currentUser].includes(from)) state.friends[currentUser].push(from);
+  if(!state.friends[from].includes(currentUser)) state.friends[from].push(currentUser);
+  state.friendRequests[currentUser] = (state.friendRequests[currentUser] || []).filter(x=>x!==from);
+  saveState(); renderFriendsUI();
+}
+function declineFriend(from){
+  state.friendRequests[currentUser] = (state.friendRequests[currentUser] || []).filter(x=>x!==from);
+  saveState(); renderFriendsUI();
+}
+function viewFriendGames(friend){
+  const list = state.games.filter(g => g.author === friend && g.published);
+  if(list.length===0) return alert(friend + ' não tem jogos publicados.');
+  let txt = 'Jogos de ' + friend + ':\n\n';
+  list.forEach(g => txt += `- ${g.title} (likes: ${g.likes.length})\n`);
+  alert(txt);
+}
+
+/* -------------------------
+   Servidores (public/private)
+   ------------------------*/
+byId('btn-create-server').addEventListener('click', createServer);
+
+function createServer(){
+  if(!currentUser){ alert('Faça login para criar servidor'); return; }
+  const name = byId('server-name').value.trim() || ('Servidor de ' + currentUser);
+  const type = byId('server-type').value;
+  const srv = { id: uid('srv'), name, type, owner: currentUser, members: [currentUser], code: type==='private'? Math.random().toString(36).slice(2,8) : null, invites: [] };
+  state.servers.push(srv); saveState();
+  byId('server-name').value=''; renderServersUI(); renderPublicServers();
+}
+
+function renderServersUI(){
+  const div = byId('servers-list'); div.innerHTML='';
+  if(!currentUser){ div.innerHTML='<div class="muted">Faça login</div>'; return; }
+  state.servers.forEach(s=>{
+    const row = document.createElement('div'); row.className='server-row';
+    const left = `<div><strong>${s.name}</strong><div class="muted">${s.type}${s.type==='private'? ' • code: '+s.code : ''}</div></div>`;
+    const right = document.createElement('div');
+    if(s.members.includes(currentUser)){
+      const leave = document.createElement('button'); leave.className='small-btn'; leave.textContent='Sair';
+      leave.onclick = ()=> { s.members = s.members.filter(m=>m!==currentUser); saveState(); renderServersUI(); renderPublicServers(); };
+      right.appendChild(leave);
+    } else {
+      const join = document.createElement('button'); join.className='small-btn'; join.textContent='Entrar';
+      join.onclick = ()=> {
+        if(s.type==='public'){ s.members.push(currentUser); saveState(); renderServersUI(); renderPublicServers(); }
+        else {
+          if(s.invites.includes(currentUser)){ s.members.push(currentUser); s.invites = s.invites.filter(x=>x!==currentUser); saveState(); renderServersUI(); renderPublicServers(); alert('Entrou!'); }
+          else {
+            const code = prompt('Servidor privado — digite o código:');
+            if(code === s.code){ s.members.push(currentUser); saveState(); renderServersUI(); renderPublicServers(); alert('Entrou!'); } else alert('Código incorreto.');
+          }
+        }
+      };
+      right.appendChild(join);
+    }
+    if(s.owner === currentUser){
+      const inviteBtn = document.createElement('button'); inviteBtn.className='small-btn'; inviteBtn.textContent='Convidar';
+      inviteBtn.onclick = ()=> {
+        const friend = prompt('Username do amigo:');
+        if(!friend || !state.users[friend]) return alert('Usuário inválido.');
+        if(!s.invites.includes(friend)) s.invites.push(friend);
+        saveState(); alert('Convite enviado.');
+      };
+      const del = document.createElement('button'); del.className='small-btn'; del.textContent='Excluir';
+      del.onclick = ()=> { if(confirm('Excluir servidor?')){ state.servers = state.servers.filter(x=>x.id!==s.id); saveState(); renderServersUI(); renderPublicServers(); } };
+      right.appendChild(inviteBtn); right.appendChild(del);
+    }
+    row.innerHTML = left; row.appendChild(right); div.appendChild(row);
+  });
+}
+
+function renderPublicServers(){
+  const div = byId('public-servers'); div.innerHTML='';
+  const pubs = state.servers.filter(s=>s.type==='public');
+  if(pubs.length===0){ div.innerHTML = '<div class="muted">Nenhum servidor público</div>'; return; }
+  pubs.forEach(s=>{
+    const el = document.createElement('div'); el.className='server-row'; el.style.marginBottom='8px';
+    el.innerHTML = `<div><strong>${s.name}</strong><div class="muted">membros: ${s.members.length}</div></div>`;
+    const btn = document.createElement('button'); btn.className='small-btn'; btn.textContent = s.members.includes(currentUser)?'Entrado':'Entrar';
+    btn.onclick = ()=> {
+      if(!currentUser){ alert('Faça login para entrar.'); return; }
+      if(!s.members.includes(currentUser)){ s.members.push(currentUser); saveState(); renderServersUI(); renderPublicServers(); } else alert('Você já está no servidor.');
+    };
+    el.appendChild(btn); div.appendChild(el);
+  });
+}
+
+/* utilities */
+function escapeHtml(s){ return String(s).replace(/[&<>"]/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])); }
+function escapeAttr(s){ return escapeHtml(s).replace(/\n/g,'\\n').replace(/"/g,'&quot;'); }
+
+/* helpers for external UI use */
+window.inviteToServerPrompt = function(friend){
+  if(!currentUser){ alert('Faça login.'); return; }
+  const myServers = state.servers.filter(s => s.owner===currentUser || s.members.includes(currentUser));
+  if(myServers.length===0) return alert('Você não está em servidores.');
+  const names = myServers.map((s,i)=>`${i+1}. ${s.name} (${s.type})`).join('\n');
+  const choice = prompt('Escolha número do servidor:\n' + names);
+  const idx = parseInt(choice)-1; if(isNaN(idx) || idx<0 || idx>=myServers.length) return;
+  const server = myServers[idx];
+  const friendUser = friend || prompt('Username do amigo:');
+  if(!friendUser || !state.users[friendUser]) return alert('Usuário inválido.');
+  if(!server.invites.includes(friendUser)) server.invites.push(friendUser);
+  saveState(); alert('Convite enviado.');
+};
+
+window.viewFriendGames = function(friend){
+  const list = state.games.filter(g => g.author === friend && g.published);
+  if(list.length===0) return alert(friend + ' não tem jogos publicados.');
+  let txt = 'Jogos de ' + friend + ':\n\n'; list.forEach(g => txt += `- ${g.title} (likes: ${g.likes.length})\n`);
+  alert(txt);
+};
+
+/* finalize initial render */
+renderUI();
+</script>
+</body>
+</html>
